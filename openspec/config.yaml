@@ -1,0 +1,137 @@
+schema: spec-driven
+
+context: |
+  # Proyecto
+  Módulo de selección de objetivos del droide YVH (prueba técnica backend).
+  Recibe un escaneo de puntos y unos protocolos, devuelve la coordenada a
+  atacar y guarda cada cálculo para auditarlo.
+  El enunciado es la fuente de requisitos. Las decisiones de este fichero
+  mandan solo donde el enunciado calla; si algo se contradice, avisa.
+
+  # Stack
+  - Node.js, TypeScript con strict, Express 5, MongoDB.
+  - Driver nativo de mongodb, no Mongoose.
+  - Zod para validar la entrada HTTP.
+  - Jest, Supertest y mongodb-memory-server. ESLint y Prettier.
+
+  # Arquitectura
+  DDD + hexagonal. Dos módulos: radar (decide el objetivo) y audit (registra
+  y consulta cálculos), cada uno con tres capas:
+  - domain: entidades, value objects, servicios, errores y puertos.
+    TypeScript puro: no importa express, mongodb, zod ni otras capas.
+  - application: un caso de uso por acción (SelectTarget, ListAuditRecords,
+    GetAuditRecord, DeleteAuditRecord). Solo depende de domain.
+  - infrastructure: controllers, esquemas Zod, repositorios y mappers.
+  Reglas:
+  - Las dependencias apuntan siempre hacia dentro.
+  - Único cruce entre módulos: SelectTarget usa AuditRecord y el puerto
+    AuditRepository de audit/domain. audit no conoce radar.
+  - Ese cruce llega con add-audit-log. add-target-selection entrega
+    POST /radar sin auditoría.
+  - SelectTarget recibe también la petición original como dato opaco: solo
+    la pasa a la auditoría, nunca la usa para decidir.
+  - Inyección manual en bootstrap.ts, sin contenedor.
+  - createApp(deps) monta la app; server.ts conecta a Mongo y escucha.
+  - Un único MongoClient por proceso, con cierre en SIGTERM.
+  - Los errores de dominio se traducen a HTTP en un middleware central.
+
+  # Diseño del dominio
+  - Lenguaje ubicuo: Coordinates, Enemies, ScanPoint, TargetingProtocol,
+    TargetSelector, AuditRecord, AuditId.
+  - Cada protocolo es una Strategy que declara su fase:
+    1. Filtro: avoid-mech, avoid-crossfire y dos filtros siempre activos,
+       alcance máximo y puntos sin enemigos.
+    2. Preferencia: prioritize-mech, assist-allies. Si ningún punto cumple,
+       no se descarta nada.
+    3. Ordenación: closest-enemies, furthest-enemies.
+  - Se aplican por fase, nunca en el orden del array recibido.
+  - Entre preferencias, prioritize-mech se aplica antes que assist-allies.
+  - Añadir un protocolo es crear una clase y registrarla, sin tocar
+    TargetSelector.
+  - AuditId es un UUID generado en el dominio y se usa como _id en Mongo.
+
+  # Decisiones de negocio cerradas
+  - protocols acepta un string o una lista de strings. Se normaliza a lista
+    en infraestructura; el dominio siempre recibe una lista.
+  - Distancia euclídea desde (0,0). Más de 100 se descarta; 100 es válido.
+  - Un punto con enemies.number igual a 0 es una entrada válida, pero se
+    descarta siempre como objetivo.
+  - Empate de distancia: gana el punto con más enemigos; si persiste, el
+    orden de entrada. Se comparan distancias al cuadrado.
+  - Sin protocolo de ordenación gana el primer punto válido de la entrada.
+  - allies ausente equivale a 0.
+  - Se auditan los cálculos con y sin objetivo (result null y el error).
+    Las peticiones rechazadas con 400 no se auditan.
+  - Si falla el guardado de la auditoría, POST /radar responde 500 y no
+    devuelve el objetivo: ningún cálculo se entrega sin quedar registrado.
+  - Un id de auditoría que no es un UUID válido se trata como inexistente:
+    404, tanto en GET como en DELETE.
+  - protocols ausente o vacío: 400 VALIDATION_ERROR. Los duplicados se
+    ignoran.
+  - Parejas incompatibles, 400 VALIDATION_ERROR: closest-enemies con
+    furthest-enemies, avoid-mech con prioritize-mech y avoid-crossfire con
+    assist-allies.
+  - scan vacío es válido: 404 NO_TARGET_AVAILABLE y se audita. Si falta o
+    no es un array, 400 VALIDATION_ERROR.
+  - x e y: números finitos, también negativos o decimales. enemies.number y
+    allies: enteros >= 0. allies puede faltar, pero no ser null.
+  - Los campos desconocidos se ignoran. Un punto inválido rechaza toda la
+    petición.
+  - Se auditan la petición normalizada (request) y el JSON recibido ya
+    interpretado (originalRequest).
+
+  # Contrato HTTP
+  - Puerto 8888.
+  - POST /radar: 200 con el cuerpo exacto {"x":0,"y":40}, x antes que y,
+    sin espacios, envoltorios ni campos extra. tests.sh compara el texto.
+  - GET /audit: array de { id, protocols, result, createdAt }, más error si
+    no hubo objetivo. Más reciente primero; [] si no hay registros.
+    ?limit= entero de 1 a 100, 50 por defecto; fuera de rango, 400.
+  - GET /audit/:id: { id, request, originalRequest, result, createdAt },
+    nunca _id. Si el cálculo no tuvo objetivo, result es null e incluye
+    error: { code, message }.
+  - createdAt en ISO 8601 UTC.
+  - DELETE /audit/:id: 204 sin cuerpo.
+  - Errores: 400 VALIDATION_ERROR, 400 UNKNOWN_PROTOCOL,
+    404 NO_TARGET_AVAILABLE, 404 AUDIT_RECORD_NOT_FOUND (id inexistente o
+    con formato inválido), 500 INTERNAL_ERROR sin stack trace (incluido el
+    fallo al guardar la auditoría).
+  - Cuerpo de todo error: {"error":{"code","message"}}.
+  - JSON mal formado o Content-Type incorrecto: 400 VALIDATION_ERROR.
+  - Además: 413 PAYLOAD_TOO_LARGE (más de 100 kB) y 404 ROUTE_NOT_FOUND.
+
+  # Entorno y entrega
+  - Docker Compose levanta la API y Mongo, con volumen persistente. Mongo
+    se incorpora en add-audit-log.
+  - PORT (8888) y MONGODB_URI (mongodb://localhost:27017/yvh) con valores
+    por defecto y .env.example. Node ^22.24.0 || >=24.
+  - Si Mongo no está disponible al arrancar, el proceso termina con error.
+  - scripts/audit-list.sh [limit], audit-get.sh <id> y audit-delete.sh <id>:
+    Bash y curl contra API_URL (http://localhost:8888 por defecto). jq
+    opcional. Salen con código distinto de 0 si hay error.
+  - Manual de ejecución en README.md.
+
+  # Tests
+  - Cada escenario de spec tiene al menos un test.
+  - Dominio y casos de uso: unitarios sin I/O, con InMemoryAuditRepository.
+  - Endpoints y MongoAuditRepository: contra mongodb-memory-server.
+  - Los 13 casos de tests/official/test_cases.txt, como test parametrizado
+    del dominio. tests/official no se modifica.
+  - No mockear el objeto que se está probando.
+
+  # Restricciones
+  - No añadir nada que no pida el enunciado: ni autenticación, ni event bus,
+    ni CQRS completo, ni paginación con cursores.
+  - Artefactos y documentación en español; código e identificadores en inglés.
+
+rules:
+  proposal:
+    - 'Indica siempre qué queda fuera de alcance.'
+    - 'Marca como SUPUESTO todo comportamiento que no salga del enunciado ni de las decisiones cerradas.'
+  specs:
+    - 'Mantén en inglés las palabras clave de OpenSpec (Requirement, Scenario, WHEN, THEN, SHALL, MUST) y el resto en español.'
+    - 'Usa valores concretos en los escenarios.'
+  design:
+    - 'Explica la alternativa descartada en cada decisión relevante.'
+  tasks:
+    - 'Tareas pequeñas; cada una incluye sus tests y los deja en verde.'
