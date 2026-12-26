@@ -207,4 +207,5 @@ Las sesiones de desarrollo se exportarán completas a `docs/prompts/`, con los p
 
 En los prompts citados se omiten las instrucciones sobre la propia bitácora; el texto completo está en las sesiones exportadas.
 
+- [Sesión 01 — entrevista](prompts/01-entrevista.md)
 - [Sesión 02 — setup-project](prompts/02-setup-project.md)
