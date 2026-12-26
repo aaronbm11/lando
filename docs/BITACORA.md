@@ -206,3 +206,5 @@ Estos puntos salen del análisis previo y quedan fijados como directrices en `op
 Las sesiones de desarrollo se exportarán completas a `docs/prompts/`, con los prompts literales, y se enlazarán aquí al cerrar cada una.
 
 En los prompts citados se omiten las instrucciones sobre la propia bitácora; el texto completo está en las sesiones exportadas.
+
+- [Sesión 02 — setup-project](prompts/02-setup-project.md)
