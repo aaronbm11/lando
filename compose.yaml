@@ -1,0 +1,6 @@
+services:
+  api:
+    build: .
+    init: true
+    ports:
+      - '8888:8888'

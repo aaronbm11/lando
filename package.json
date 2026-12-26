@@ -4,7 +4,13 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "jest",
+    "build": "tsc -p tsconfig.build.json",
+    "test:unit": "jest tests/unit",
+    "lint": "eslint . && prettier --check . && tsc --noEmit",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "test:acceptance": "bash tests/official/tests.sh"
   },
   "keywords": [],
   "author": "",
@@ -30,5 +36,8 @@
     "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0"
+  },
+  "engines": {
+    "node": "^22.24.0 || >=24"
   }
 }

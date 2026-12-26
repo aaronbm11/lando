@@ -67,6 +67,81 @@ Correcciones a la propuesta de la IA:
 - **Protocolos incompatibles.** La IA proponía rechazar solo `closest-enemies` con `furthest-enemies` y dejar que las fases resolvieran las otras dos parejas. Decidí rechazar las tres: si se asume que no ocurrirá, es mejor que falle si ocurre.
 - **Petición auditada.** La IA proponía guardar solo la petición normalizada. Decidí guardar también la original.
 
+### Fase 3 — Propuesta de setup-project
+
+Prompt (literal):
+
+```text
+/openspec-propose setup-project: esqueleto ejecutable del proyecto, sin lógica de radar ni de auditoría.
+
+Incluye:
+- TypeScript strict, ESLint, Prettier y los scripts de npm (dev, build, start, lint, test, test:unit, test:acceptance).
+- Una regla de ESLint que impida importar express, mongodb o zod desde domain.
+- createApp, bootstrap y server escuchando en PORT.
+- Middleware central de errores con el formato de config.yaml: ruta inexistente, JSON mal formado, cuerpo demasiado grande y error inesperado.
+- Dockerfile y Docker Compose solo con la API. Mongo llega en add-audit-log.
+
+No añadas endpoints que no estén en config.yaml. No implementes nada: solo la propuesta, para que yo la revise.
+```
+
+Pregunta de la IA y mi respuesta (opción elegida, literal):
+
+| Pregunta | Mi respuesta |
+| --- | --- |
+| ¿Qué debe ejecutar `npm run test:acceptance`? | "tests.sh oficial (Recommended)" |
+
+La alternativa era ejecutar los tests HTTP con Jest y Supertest. Con la opción elegida, `test:acceptance` fallará hasta `add-target-selection`, porque `POST /radar` todavía no existe.
+
+Revisión de la propuesta (literal):
+
+```text
+Doy los supuestos por válidos y también la propuesta entera
+```
+
+Resultado: propuesta aprobada sin correcciones. Supuestos aceptados:
+
+1. Un JSON mal formado enviado a una ruta inexistente da 400, no 404.
+2. 100 kB son 102.400 bytes; ese tamaño exacto se acepta.
+3. Un método no previsto en una ruta conocida da 404 `ROUTE_NOT_FOUND`.
+4. Un charset o una compresión no admitidos dan 400 `VALIDATION_ERROR`.
+5. Si `PORT` no es válido o está ocupado, el proceso termina con error.
+6. Los errores inesperados se escriben en la salida de error del proceso.
+
+### Fase 4 — Implementación de setup-project
+
+Prompt (literal):
+
+```text
+/openspec-apply-change setup-project
+
+Implementa los bloques en orden y para al terminar cada uno (1, 2, 3, 4 y 5). En cada parada enséñame la salida real de los tests y del lint, y los ficheros creados, y espera mi visto bueno antes de seguir.
+No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, párate y explícamelo antes de cambiarlo.
+No hagas commit.
+```
+
+### Fase 5 — Recalibración: tests de endpoints sin base de datos
+
+Prompt (literal):
+
+```text
+Cambio una decisión sobre los tests: los tests de casos de uso y de endpoints no deben acceder a ninguna base de datos. Quiero aislarlos con test doubles.
+
+En la sección "Tests" de openspec/config.yaml, sustituye la línea de "Endpoints y MongoAuditRepository" por estas dos reglas:
+- Endpoints: Supertest sobre la app real de createApp, con InMemoryAuditRepository. No acceden a ninguna base de datos.
+- MongoAuditRepository: único test con base de datos, contra mongodb-memory-server, separado del resto.
+
+Motivo: un test de endpoint comprueba el contrato HTTP, no la persistencia. Sin base de datos es más rápido y no falla por causas ajenas a lo que prueba. El repositorio de Mongo sí necesita un Mongo temporal, porque un doble no detectaría errores en el mapeo, el orden o el limit.
+
+El SUT siempre es el real: los dobles solo sustituyen a sus dependencias.
+
+Cambia solo esa parte de config.yaml. No toques código ni el cambio setup-project, y no hagas commit. Si ves alguna contradicción con el resto del fichero, avísame antes de editar.
+```
+
+- **Decisión anterior**: los tests de endpoints y los de `MongoAuditRepository` usaban `mongodb-memory-server`.
+- **Problema detectado**: un test de endpoint comprueba el contrato HTTP, no la persistencia. Con base de datos es más lento y puede fallar por causas ajenas a lo que prueba.
+- **Corrección**: los endpoints se prueban sobre la app real con `InMemoryAuditRepository`. Solo el test de `MongoAuditRepository` usa base de datos, separado del resto.
+- **Por qué se mantiene ese test con Mongo**: un doble no detectaría errores en el mapeo, el orden o el `limit`.
+
 <!--
 ### Fase N — <título>
 - **Prompt**: (literal)
@@ -129,3 +204,5 @@ Estos puntos salen del análisis previo y quedan fijados como directrices en `op
 ## 6. Registro completo de prompts
 
 Las sesiones de desarrollo se exportarán completas a `docs/prompts/`, con los prompts literales, y se enlazarán aquí al cerrar cada una.
+
+En los prompts citados se omiten las instrucciones sobre la propia bitácora; el texto completo está en las sesiones exportadas.

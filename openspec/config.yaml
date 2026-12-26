@@ -114,7 +114,10 @@ context: |
   # Tests
   - Cada escenario de spec tiene al menos un test.
   - Dominio y casos de uso: unitarios sin I/O, con InMemoryAuditRepository.
-  - Endpoints y MongoAuditRepository: contra mongodb-memory-server.
+  - Endpoints: Supertest sobre la app real de createApp, con
+    InMemoryAuditRepository. No acceden a ninguna base de datos.
+  - MongoAuditRepository: único test con base de datos, contra
+    mongodb-memory-server, separado del resto.
   - Los 13 casos de tests/official/test_cases.txt, como test parametrizado
     del dominio. tests/official no se modifica.
   - No mockear el objeto que se está probando.
