@@ -7,6 +7,7 @@ const STATUS_BY_DOMAIN_CODE: ReadonlyMap<string, number> = new Map([
   ['VALIDATION_ERROR', 400],
   ['UNKNOWN_PROTOCOL', 400],
   ['NO_TARGET_AVAILABLE', 404],
+  ['AUDIT_RECORD_NOT_FOUND', 404],
 ]);
 
 interface BodyError {

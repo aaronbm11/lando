@@ -1,21 +1,10 @@
 import request from 'supertest';
-import { createApp } from '../../src/app';
-import { SelectTarget } from '../../src/radar/application/select-target';
-import { ProtocolRegistry } from '../../src/radar/domain/protocol-registry';
-import { TARGETING_PROTOCOLS } from '../../src/radar/domain/protocols';
-import { TargetSelector } from '../../src/radar/domain/target-selector';
-import { createRadarRouter } from '../../src/radar/infrastructure/radar-router';
+import { InMemoryAuditRepository } from '../../src/audit/infrastructure/in-memory-audit-repository';
+import { bootstrap } from '../../src/bootstrap';
+import { FailingAuditRepository } from '../support/failing-audit-repository';
 
-const app = createApp({
-  routers: [
-    createRadarRouter(
-      new SelectTarget(
-        new ProtocolRegistry(TARGETING_PROTOCOLS),
-        new TargetSelector(),
-      ),
-    ),
-  ],
-});
+const auditRepository = new InMemoryAuditRepository();
+const app = bootstrap(auditRepository);
 
 const EXAMPLE =
   '{"protocols":["avoid-mech"],"scan":[{"coordinates":{"x":0,"y":40},"enemies":{"type":"soldier","number":10}}]}';
@@ -26,8 +15,12 @@ function point(type: string, number: number, x: number, y: number) {
 
 const VALID_POINT = point('soldier', 10, 0, 40);
 
-function postText(body: string, contentType = 'application/json') {
-  return request(app)
+function postText(
+  body: string,
+  contentType = 'application/json',
+  target = app,
+) {
+  return request(target)
     .post('/radar')
     .set('Content-Type', contentType)
     .send(body);
@@ -294,5 +287,55 @@ describe('POST /radar content type and body', () => {
 
   it.each(['', '[]'])('returns 400 for the body "%s"', async (body) => {
     await expectError(postText(body), 400, 'VALIDATION_ERROR');
+  });
+});
+
+describe('POST /radar audit', () => {
+  const NO_TARGET = '{"protocols":["closest-enemies"],"scan":[]}';
+  const failingApp = bootstrap(new FailingAuditRepository());
+  let stderr: jest.SpyInstance;
+
+  beforeEach(() => {
+    stderr = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    stderr.mockRestore();
+  });
+
+  it.each([
+    ['with a target', EXAMPLE],
+    ['without a target', NO_TARGET],
+  ])(
+    'returns only a 500 if a calculation %s cannot be saved',
+    async (_case, body) => {
+      const response = await postText(body, 'application/json', failingApp);
+
+      expect(response.status).toBe(500);
+      expect(response.text).toBe(
+        '{"error":{"code":"INTERNAL_ERROR","message":"Internal server error"}}',
+      );
+    },
+  );
+
+  it('still reports an invalid request if the audit is down', async () => {
+    await expectError(
+      postText(
+        '{"protocols":["foo"],"scan":[]}',
+        'application/json',
+        failingApp,
+      ),
+      400,
+      'UNKNOWN_PROTOCOL',
+    );
+  });
+
+  it('does not reveal the record in the response', async () => {
+    const response = await postText(EXAMPLE);
+    const [record] = await auditRepository.findLatest(1);
+
+    expect(response.status).toBe(200);
+    expect(response.text).toBe('{"x":0,"y":40}');
+    expect(JSON.stringify(response.headers)).not.toContain(record.id.value);
   });
 });

@@ -22,7 +22,9 @@ const radarRequest = z.object({
   scan: z.array(scanPoint),
 });
 
-export function parseRadarRequest(body: unknown): SelectTargetInput {
+export function parseRadarRequest(
+  body: unknown,
+): Omit<SelectTargetInput, 'originalRequest'> {
   const result = radarRequest.safeParse(body);
   if (!result.success) {
     throw new RequestValidationError(describeFirstIssue(result.error));
