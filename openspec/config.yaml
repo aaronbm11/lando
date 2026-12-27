@@ -124,6 +124,10 @@ context: |
   - scripts/audit-list.sh [limit], audit-get.sh <id> y audit-delete.sh <id>:
     Bash y curl contra API_URL (http://localhost:8888 por defecto). jq
     opcional. Salen con código distinto de 0 si hay error.
+  - Códigos de salida de los scripts: 0 si va bien, 1 si la API responde un
+    error o no responde en 10 segundos, 2 si los argumentos son incorrectos.
+  - Los scripts muestran por stderr el JSON de error de la API. El limit lo
+    valida la API, no el script. audit-delete.sh confirma con "Deleted <id>".
   - Manual de ejecución en README.md.
 
   # Tests
@@ -131,6 +135,8 @@ context: |
   - Dominio y casos de uso: unitarios sin I/O, con InMemoryAuditRepository.
   - Endpoints: Supertest sobre la app real de createApp, con
     InMemoryAuditRepository. No acceden a ninguna base de datos.
+  - Scripts: se ejecutan de verdad contra la app real en un puerto libre, con
+    InMemoryAuditRepository. Los de la salida con jq se omiten si no está.
   - Solo dos tests usan base de datos, contra mongodb-memory-server y
     separados del resto: MongoAuditRepository y el arranque del proceso real.
   - Los 13 casos de tests/official/test_cases.txt, como test parametrizado

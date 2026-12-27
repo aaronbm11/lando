@@ -319,6 +319,70 @@ para aqui y enseñame lo que llevamos, avanzamos bloque a bloque
 visto bueno, añade la línea del volumen y empieza el bloque 6
 ```
 
+### Fase 13 — Propuesta de add-audit-scripts
+
+Prompt (literal):
+
+```text
+/openspec-propose add-audit-scripts: scripts de auditoría y manual de ejecución. Es el último cambio.
+
+Lee antes docs/enunciado/enunciado.md, openspec/config.yaml, las specs existentes y el código de src.
+
+Incluye:
+- scripts/audit-list.sh [limit], scripts/audit-get.sh <id> y scripts/audit-delete.sh <id>, como define config.yaml.
+- README.md como manual de ejecución, sustituyendo al actual.
+
+El README debe ser corto y permitir evaluar la prueba sin conocer el proyecto:
+- Requisitos y arranque con Docker Compose, y la alternativa en local.
+- Cómo ejecutar tests.sh, npm test y el lint.
+- Uso de los tres scripts con ejemplos.
+- Endpoints, con ejemplos de petición y respuesta, y códigos de error.
+- Arquitectura, cómo añadir un protocolo nuevo y las decisiones principales.
+- Enlace a docs/BITACORA.md.
+
+La spec debe tener escenarios con valores concretos para:
+- Listar con y sin limit, ver el detalle y borrar.
+- Falta el id, id inexistente, limit inválido y API parada.
+- Salida con y sin jq.
+
+Los tests de los scripts deben ejecutarlos de verdad contra la app real con InMemoryAuditRepository, sin base de datos.
+
+Todos los comandos y ejemplos del README se tienen que haber ejecutado antes de darlos por buenos.
+
+Si algo no está decidido, pregúntame antes de escribir la propuesta. No implementes nada: solo la propuesta, para que yo la revise.
+```
+
+Preguntas de la IA y mis respuestas (opción elegida, literal):
+
+| Pregunta | Mi respuesta |
+| --- | --- |
+| ¿Quién valida el `limit` de `audit-list.sh`? | "La API (Recommended)" |
+| ¿Qué muestran los scripts cuando la API responde con un error? | "JSON de la API en stderr (Recommended)" |
+| ¿Qué códigos de salida usan los scripts? | "1 fallo, 2 mal uso (Recommended)" |
+| ¿Qué muestra `audit-delete.sh` cuando borra bien? | "Mensaje de confirmación (Recommended)" |
+
+Resultado: propuesta aprobada sin correcciones. Supuestos aceptados:
+
+1. Un id vacío cuenta como ausente y un argumento de más es un mal uso: código 2, sin llamar a la API.
+2. Un `limit` vacío sí se envía, y la API responde 400.
+3. Los scripts esperan como máximo 10 segundos.
+4. `API_URL` admite una barra final.
+5. Los mensajes de los scripts están en inglés, como los de la API; el README, en español.
+6. Sin `jq` en la máquina, los tests de la salida indentada se omiten en lugar de fallar.
+
+### Fase 14 — Implementación de add-audit-scripts
+
+Prompt (literal):
+
+```text
+/openspec-apply-change add-audit-scripts
+
+Implementa los bloques en orden y para al terminar cada uno. En cada parada enséñame la salida real y los ficheros creados, y espera mi visto bueno.
+En el bloque 3 no escribas en el README ningún comando o salida que no hayas ejecutado.
+No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, párate y explícamelo antes de cambiarlo.
+No hagas commit.
+```
+
 <!--
 ### Fase N — <título>
 - **Prompt**: (literal)
@@ -397,3 +461,4 @@ En los prompts citados se omiten las instrucciones sobre la propia bitácora; el
 - [Sesión 02 — setup-project](prompts/02-setup-project.md)
 - [Sesión 03 — add-target-selection](prompts/03-add-target-selection.md)
 - [Sesión 04 — add-audit-log](prompts/04-add-audit-log.md)
+- [Sesión 05 — add-audit-scripts](prompts/05-add-audit-scripts.md)
