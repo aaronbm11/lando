@@ -1,5 +1,13 @@
 import type { ErrorRequestHandler } from 'express';
+import { DomainError } from '../../domain/domain-error';
 import { sendError } from './error-response';
+import { RequestValidationError } from './request-validation-error';
+
+const STATUS_BY_DOMAIN_CODE: ReadonlyMap<string, number> = new Map([
+  ['VALIDATION_ERROR', 400],
+  ['UNKNOWN_PROTOCOL', 400],
+  ['NO_TARGET_AVAILABLE', 404],
+]);
 
 interface BodyError {
   type?: string;
@@ -11,6 +19,17 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
 
+  if (err instanceof RequestValidationError) {
+    sendError(res, 400, 'VALIDATION_ERROR', err.message);
+    return;
+  }
+  if (err instanceof DomainError) {
+    const status = STATUS_BY_DOMAIN_CODE.get(err.code);
+    if (status !== undefined) {
+      sendError(res, status, err.code, err.message);
+      return;
+    }
+  }
   if (!isBodyError(err)) {
     console.error(err);
     sendError(res, 500, 'INTERNAL_ERROR', 'Internal server error');

@@ -142,6 +142,99 @@ Cambia solo esa parte de config.yaml. No toques código ni el cambio setup-proje
 - **Corrección**: los endpoints se prueban sobre la app real con `InMemoryAuditRepository`. Solo el test de `MongoAuditRepository` usa base de datos, separado del resto.
 - **Por qué se mantiene ese test con Mongo**: un doble no detectaría errores en el mapeo, el orden o el `limit`.
 
+### Fase 6 — Propuesta de add-target-selection
+
+Prompt (literal):
+
+```text
+/openspec-propose add-target-selection: selección de objetivos y POST /radar, sin auditoría.
+
+Lee antes docs/enunciado/enunciado.md, openspec/config.yaml, las specs existentes y el código de src.
+
+Incluye:
+- Dominio de radar en TypeScript puro: value objects, los seis protocolos como estrategias con su fase, los dos filtros siempre activos y TargetSelector.
+- Caso de uso SelectTarget, esquema Zod y controller de POST /radar.
+- Traducción de los errores de dominio a HTTP en el middleware central que ya existe.
+- La regla @typescript-eslint/no-floating-promises en ESLint, para detectar un await olvidado.
+
+Decisión mía: la incompatibilidad entre protocolos es una regla de negocio, así que se comprueba en domain y no en el esquema Zod. Añadir un protocolo nuevo, con sus incompatibilidades, no debe obligar a modificar TargetSelector.
+
+La spec debe tener escenarios con valores concretos al menos para:
+- Cada protocolo por separado y el orden por fases: mech con aliados y soldado sin ellos, con prioritize-mech y avoid-crossfire en los dos órdenes del array.
+- Una preferencia que ningún punto cumple, y prioritize-mech junto a assist-allies.
+- Distancia exacta de 100 y justo por encima, también con coordenadas negativas y decimales.
+- Empate de distancia: gana quien tiene más enemigos y, si persiste, el orden de entrada.
+- Puntos con 0 enemigos, y petición sin protocolo de ordenación.
+- protocols como string, vacío, duplicado, desconocido y las tres parejas incompatibles.
+- scan vacío, ausente y con un punto inválido.
+- Content-Type que no es JSON.
+- Respuesta comparada como texto exacto.
+
+Tests:
+- Dominio con tests unitarios, incluidos los 13 casos oficiales leídos de tests/official/test_cases.txt.
+- Endpoint con Supertest sobre la app real de createApp.
+- Al terminar, npm run test:acceptance debe pasar los 13 casos.
+
+Fuera de alcance: auditoría, MongoDB y originalRequest, que llegan en add-audit-log.
+
+Si algo no está decidido, pregúntame antes de escribir la propuesta. No implementes nada: solo la propuesta, para que yo la revise.
+```
+
+Preguntas de la IA y mis respuestas (opción elegida, literal):
+
+| Pregunta | Mi respuesta |
+| --- | --- |
+| ¿Cómo se resuelve la coma flotante en las distancias? | "Redondear a 6 decimales (Recommended)" |
+| Si hay varios fallos a la vez, ¿qué código 400 se devuelve? | "Forma, desconocido, pareja (Recommended)" |
+| ¿Qué detalle lleva `error.message` en los errores 400? | "Campo, sin valor recibido (Recommended)" |
+| ¿Qué código recibe un texto vacío como protocolo? | "VALIDATION_ERROR (Recommended)" |
+
+Resultado: propuesta aprobada con la recalibración de la fase 7. Supuestos aceptados:
+
+1. Los nombres de protocolo se comparan de forma exacta: `Avoid-Mech` es desconocido.
+2. Si hay varios fallos de forma, el mensaje describe solo el primero.
+3. Una cantidad mayor que 9007199254740991 da 400 `VALIDATION_ERROR`.
+4. El `Content-Type` se comprueba solo en `POST /radar`.
+5. Sin `Content-Type` se considera incorrecto; `application/json` admite parámetros como `charset=utf-8`.
+
+### Fase 7 — Recalibración: un solo protocolo de ordenación
+
+Prompt (literal):
+
+```text
+El registro debe rechazar dos protocolos de ordenación juntos por su fase, aunque ninguno declare la incompatibilidad. Actualiza specs, design y tasks.
+```
+
+- **Propuesta de la IA**: el registro solo rechazaba las parejas declaradas por alguno de los dos protocolos.
+- **Problema detectado**: si un protocolo de ordenación nuevo no declaraba la incompatibilidad, se aceptaría junto a otro y el selector ignoraría uno de los dos en silencio.
+- **Corrección**: el registro rechaza dos protocolos de ordenación juntos por su fase. Las otras dos parejas se siguen declarando en los protocolos.
+- **Por qué**: la regla se cumple también con protocolos futuros, sin depender de que alguien recuerde declararla.
+
+### Fase 8 — Implementación de add-target-selection
+
+Prompt (literal):
+
+```text
+/openspec-apply-change add-target-selection
+
+Implementa los bloques en orden y para al terminar cada uno. En cada parada enséñame la salida real de los tests y del lint, y los ficheros creados, y espera mi visto bueno.
+No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, párate y explícamelo antes de cambiarlo.
+No hagas commit.
+```
+
+### Fase 9 — Recalibración: una sola ejecución de ESLint en los tests
+
+Prompt (literal):
+
+```text
+Ejecuta ESLint solo una vez para todos los casos y sigue con el 6
+```
+
+- **Propuesta de la IA**: el test de las reglas de lint arrancaba un proceso de ESLint por cada caso.
+- **Problema detectado**: con `no-floating-promises`, cada proceso carga los tipos. Los tests de integración pasaron de unos 4 a unos 16 segundos.
+- **Corrección**: un único proceso analiza los 10 casos y cada test consulta su resultado. Los tests de integración tardan unos 3 segundos.
+- **Error de la IA al corregirlo**: guardaba los resultados solo por código, y dos muestras iguales en capas distintas se pisaban. Lo detectó el propio test; ahora se guardan por fichero y código.
+
 <!--
 ### Fase N — <título>
 - **Prompt**: (literal)
@@ -153,13 +246,15 @@ Cambia solo esa parte de config.yaml. No toques código ni el cambio setup-proje
 
 ## 4. Hallazgos y decisiones del ingeniero
 
-Estos puntos salen del análisis previo y quedan fijados como directrices en `openspec/config.yaml`.
+Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como directrices en `openspec/config.yaml`.
 
 ### Hallazgos
 
 - **El orden de los protocolos importa.** El enunciado permite combinarlos, pero no dice en qué orden se aplican. Con `["prioritize-mech", "avoid-crossfire"]`, un único mech con aliados y un soldado sin ellos, aplicarlos en el orden del array deja al droide sin objetivo. Por eso cada protocolo declara una fase: filtro, preferencia u ordenación. Un modelo de referencia pasa los 13 casos oficiales con los dos órdenes, así que `tests.sh` no detecta este error y hace falta un test propio.
 - **`assist-allies` y `prioritize-mech` son preferencias, no filtros.** Priorizar implica que, si ningún punto cumple, se ataca otro válido.
 - **La respuesta se compara como texto exacto.** `tests.sh` usa `==`, así que un espacio, un campo extra o un envoltorio rompen la prueba.
+- **Los decimales rompen el límite de 100 y los empates.** (7.584, 99.712) está exactamente a 100, pero en coma flotante el cuadrado de su distancia da 10000.000000000002 y se descartaría. Entre los puntos con un decimal dentro del alcance se rompe más de la mitad de los empates reales. Redondear el cuadrado a 6 decimales corrige los dos problemas; `tests.sh` no los detecta.
+- **`no-floating-promises` dejaba sin efecto el test de pureza del dominio.** La regla necesita ficheros reales y el test usaba nombres ficticios. ESLint no podía analizarlos: 7 de los 8 casos fallaban y el octavo pasaba sin comprobar nada. Ahora usa nombres reales y falla si ESLint no puede analizar el código.
 
 ### Decisiones técnicas
 
@@ -199,6 +294,11 @@ Estos puntos salen del análisis previo y quedan fijados como directrices en `op
 | Petición auditada | Se guardan la normalizada y la original | Una explica el cálculo y la otra conserva lo recibido |
 | Forma de `GET /audit` | Array de resúmenes, `limit` de 1 a 100 | El enunciado distingue entre listar y obtener el detalle |
 | Errores fuera del contrato inicial | 413 `PAYLOAD_TOO_LARGE` y 404 `ROUTE_NOT_FOUND`, siempre en JSON | La API devuelve JSON también cuando falla |
+| Decimales en las distancias | El cuadrado se redondea a 6 decimales | Sin redondeo, un punto exactamente a 100 puede descartarse y los empates se rompen |
+| Varios fallos a la vez | Primero la forma, después protocolo desconocido, pareja incompatible y falta de objetivo | La respuesta es siempre la misma para la misma petición |
+| Mensajes de error | Nombran el campo, sin repetir el valor recibido | Ayudan a corregir sin devolver datos de la entrada |
+| Texto vacío en `protocols` | 400 `VALIDATION_ERROR` | Es una petición mal formada, no un protocolo desconocido |
+| Dos ordenaciones distintas | 400 `VALIDATION_ERROR`, aunque no se declaren incompatibles | Solo una podría aplicarse y la otra se ignoraría en silencio |
 
 
 ## 6. Registro completo de prompts
