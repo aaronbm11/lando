@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { AuditRecordNotFoundError } from '../../src/audit/domain/errors';
 import {
   IncompatibleProtocolsError,
   NoTargetAvailableError,
@@ -23,6 +24,7 @@ describe('error translation', () => {
     [new IncompatibleProtocolsError('a', 'b'), 400, 'VALIDATION_ERROR'],
     [new UnknownProtocolError(['a']), 400, 'UNKNOWN_PROTOCOL'],
     [new NoTargetAvailableError(), 404, 'NO_TARGET_AVAILABLE'],
+    [new AuditRecordNotFoundError(), 404, 'AUDIT_RECORD_NOT_FOUND'],
   ])('translates %p', async (error, status, code) => {
     const response = await requestThatFailsWith(error);
 

@@ -235,6 +235,79 @@ Ejecuta ESLint solo una vez para todos los casos y sigue con el 6
 - **Corrección**: un único proceso analiza los 10 casos y cada test consulta su resultado. Los tests de integración tardan unos 3 segundos.
 - **Error de la IA al corregirlo**: guardaba los resultados solo por código, y dos muestras iguales en capas distintas se pisaban. Lo detectó el propio test; ahora se guardan por fichero y código.
 
+### Fase 10 — Propuesta de add-audit-log
+
+Prompt (literal):
+
+```text
+/openspec-propose add-audit-log: persistencia en MongoDB de cada cálculo y endpoints de auditoría.
+
+Lee antes docs/enunciado/enunciado.md, openspec/config.yaml, las specs existentes y el código de src.
+
+Incluye:
+- Módulo audit con domain, application e infrastructure: AuditRecord, AuditId, el puerto AuditRepository, InMemoryAuditRepository y MongoAuditRepository con el driver nativo.
+- Guardado desde SelectTarget de los cálculos con y sin objetivo, con request y originalRequest.
+- GET /audit, GET /audit/:id y DELETE /audit/:id.
+- Conexión a Mongo, MONGODB_URI, .env.example, cierre en SIGTERM y salida con error si Mongo no está disponible al arrancar.
+- Mongo en Docker Compose con volumen y healthcheck. La API debe esperar a que Mongo esté listo, no solo arrancado.
+
+La spec debe tener escenarios con valores concretos al menos para:
+- Cálculo con objetivo y sin objetivo auditados; peticiones con 400 que no se auditan.
+- Fallo al guardar: 500, sin devolver el objetivo, también cuando no hay objetivo.
+- originalRequest con protocols como string y con campos desconocidos.
+- Listado vacío, orden por fecha, y limit por defecto, en los extremos e inválido.
+- Id inexistente y con formato inválido, en GET y DELETE; borrar dos veces.
+- POST /radar sigue respondiendo el mismo texto exacto.
+
+Tests, según la sección "Tests" de config.yaml:
+- Casos de uso y endpoints con InMemoryAuditRepository, sin base de datos.
+- Solo MongoAuditRepository usa mongodb-memory-server, en un fichero separado.
+- npm run test:unit no debe necesitar Mongo.
+- Al terminar, npm run test:acceptance debe pasar los 13 casos contra la API con Mongo.
+
+Fuera de alcance: scripts de auditoría y README.
+
+Si algo no está decidido, pregúntame antes de escribir la propuesta. No implementes nada: solo la propuesta, para que yo la revise.
+```
+
+Preguntas de la IA y mis respuestas (opción elegida, literal):
+
+| Pregunta | Mi respuesta |
+| --- | --- |
+| El test de arranque necesita Mongo, pero la regla solo lo permite en `MongoAuditRepository`. ¿Cómo se resuelve? | "Excepción para el arranque (Recommended)" |
+| ¿Cómo se guarda `originalRequest` en Mongo? | "Como texto JSON (Recommended)" |
+| ¿Qué límite de espera se pone a Mongo? | "5 segundos (Recommended)" |
+| ¿Qué forma exacta tiene `request`? | "Lo que usa el cálculo (Recommended)" |
+
+### Fase 11 — Recalibración: Node 26 como mínimo
+
+Prompt (literal):
+
+```text
+Sí, añade la tabla a la bitácora. Pero me he dado cuenta de un fallo, en docker tenemos node 24 y en la maquina 26, cambia el package.json para exigir node 26. Porque node 24 lanza error si el json es muy largo y justo choca con la decisión. Añade esto también como recalibración
+```
+
+- **Propuesta de la IA**: guardar `originalRequest` como texto JSON, dando por comprobado que admite cualquier JSON de hasta 100 kB. Solo lo había probado con el Node 26 de la máquina.
+- **Problema detectado**: la imagen de Docker usaba Node 24. Ahí `JSON.stringify` falla con un JSON de unos 5.000 niveles de anidamiento, así que una petición válida respondería 500.
+- **Corrección**: se exige Node 26 en `package.json`, `Dockerfile` y `openspec/config.yaml`. La spec añade un caso con 16.000 niveles.
+- **Por qué**: la máquina y Docker deben comportarse igual, y ninguna petición válida debe fallar al guardarse.
+
+### Fase 12 — Implementación de add-audit-log
+
+Prompts (literales):
+
+```text
+/openspec-apply-change add-audit-log
+```
+
+```text
+para aqui y enseñame lo que llevamos, avanzamos bloque a bloque
+```
+
+```text
+visto bueno, añade la línea del volumen y empieza el bloque 6
+```
+
 <!--
 ### Fase N — <título>
 - **Prompt**: (literal)

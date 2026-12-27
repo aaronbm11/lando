@@ -87,6 +87,13 @@ context: |
     petición.
   - Se auditan la petición normalizada (request) y el JSON recibido ya
     interpretado (originalRequest).
+  - request es lo que usa el cálculo: protocols como lista sin duplicados y
+    en el orden recibido, allies siempre presente (0 si faltaba) y sin
+    campos desconocidos.
+  - originalRequest se guarda en Mongo como texto JSON, porque Mongo rechaza
+    algunos JSON válidos. La API lo devuelve como JSON.
+  - Límite de 5 segundos para conectar a Mongo al arrancar y para cada
+    operación.
 
   # Contrato HTTP
   - Puerto 8888.
@@ -112,7 +119,7 @@ context: |
   - Docker Compose levanta la API y Mongo, con volumen persistente. Mongo
     se incorpora en add-audit-log.
   - PORT (8888) y MONGODB_URI (mongodb://localhost:27017/yvh) con valores
-    por defecto y .env.example. Node ^22.24.0 || >=24.
+    por defecto y .env.example. Node >=26.
   - Si Mongo no está disponible al arrancar, el proceso termina con error.
   - scripts/audit-list.sh [limit], audit-get.sh <id> y audit-delete.sh <id>:
     Bash y curl contra API_URL (http://localhost:8888 por defecto). jq
@@ -124,8 +131,8 @@ context: |
   - Dominio y casos de uso: unitarios sin I/O, con InMemoryAuditRepository.
   - Endpoints: Supertest sobre la app real de createApp, con
     InMemoryAuditRepository. No acceden a ninguna base de datos.
-  - MongoAuditRepository: único test con base de datos, contra
-    mongodb-memory-server, separado del resto.
+  - Solo dos tests usan base de datos, contra mongodb-memory-server y
+    separados del resto: MongoAuditRepository y el arranque del proceso real.
   - Los 13 casos de tests/official/test_cases.txt, como test parametrizado
     del dominio. tests/official no se modifica.
   - No mockear el objeto que se está probando.

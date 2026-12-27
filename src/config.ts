@@ -1,12 +1,17 @@
 const DEFAULT_PORT = 8888;
 const MAX_PORT = 65535;
+const DEFAULT_MONGODB_URI = 'mongodb://localhost:27017/yvh';
 
 export interface Config {
   port: number;
+  mongodbUri: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  return { port: parsePort(env.PORT) };
+  return {
+    port: parsePort(env.PORT),
+    mongodbUri: parseMongodbUri(env.MONGODB_URI),
+  };
 }
 
 function parsePort(value: string | undefined): number {
@@ -21,4 +26,11 @@ function parsePort(value: string | undefined): number {
     );
   }
   return port;
+}
+
+function parseMongodbUri(value = DEFAULT_MONGODB_URI): string {
+  if (value === '') {
+    throw new Error('MONGODB_URI must not be empty');
+  }
+  return value;
 }

@@ -4,3 +4,33 @@ services:
     init: true
     ports:
       - '8888:8888'
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/yvh
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:8
+    # Only for this machine: MongoDB has no authentication.
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    # Unused, but the image would leave an anonymous volume on each down.
+    tmpfs: /data/configdb
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'mongosh',
+          '--quiet',
+          '--eval',
+          'quit(db.adminCommand("ping").ok ? 0 : 1)',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  mongo-data:
