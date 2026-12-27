@@ -5,7 +5,7 @@
 - **Claude Code**: asistente de IA para analizar, proponer e implementar.
 - **OpenSpec 2.2.0**: especificaciones previas al código, con un cambio por capacidad.
 
-Ciclo previsto para cada cambio: propuesta de la IA → revisión mía contra el enunciado → correcciones → implementación por tareas con tests → revisión del código → archivo.
+Ciclo seguido en cada cambio: propuesta de la IA → revisión mía contra el enunciado → correcciones → implementación por tareas con tests → revisión del código → archivo.
 
 
 ## 2. Directrices entregadas
@@ -383,15 +383,6 @@ No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, p
 No hagas commit.
 ```
 
-<!--
-### Fase N — <título>
-- **Prompt**: (literal)
-- **Propuesta de la IA**:
-- **Problema detectado**:
-- **Corrección**:
-- **Por qué**:
--->
-
 ## 4. Hallazgos y decisiones del ingeniero
 
 Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como directrices en `openspec/config.yaml`.
@@ -453,9 +444,9 @@ Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como 
 
 ## 6. Registro completo de prompts
 
-Las sesiones de desarrollo se exportarán completas a `docs/prompts/`, con los prompts literales, y se enlazarán aquí al cerrar cada una.
+Las sesiones de desarrollo están exportadas completas en `docs/prompts/`, con los prompts literales.
 
-En los prompts citados se omiten las instrucciones sobre la propia bitácora; el texto completo está en las sesiones exportadas.
+En algunos prompts citados se omiten las instrucciones sobre la propia bitácora; el texto completo está en las sesiones exportadas.
 
 - [Sesión 01 — entrevista](prompts/01-entrevista.md)
 - [Sesión 02 — setup-project](prompts/02-setup-project.md)
