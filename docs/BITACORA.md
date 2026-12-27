@@ -475,3 +475,7 @@ En algunos prompts citados se omiten las instrucciones sobre la propia bitácora
 - [Sesión 03 — add-target-selection](prompts/03-add-target-selection.md)
 - [Sesión 04 — add-audit-log](prompts/04-add-audit-log.md)
 - [Sesión 05 — add-audit-scripts](prompts/05-add-audit-scripts.md)
+
+---
+
+Mi misión como ingeniero de la Nueva República termina aquí; la del YVH acaba de empezar. Espero que este módulo ayude a inclinar la balanza hacia el lado luminoso, y que ningún aliado acabe nunca en su punto de mira. Que la Fuerza nos acompañe. Siempre.
