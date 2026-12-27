@@ -1,5 +1,14 @@
 # Bitácora de asistencia IA — Módulo de selección de objetivos YVH
 
+## Resumen: cuándo corregí a la IA
+
+- **Protocolos incompatibles** (fase 2): proponía rechazar una sola pareja. Rechazo las tres: si se asume que no ocurrirá, es mejor que falle si ocurre.
+- **Petición auditada** (fase 2): proponía guardar solo la normalizada. Guardo también la original, para conservar lo que se recibió.
+- **Tests con base de datos** (fase 5): saqué Mongo de los tests de endpoints, porque comprueban el contrato HTTP y no la persistencia.
+- **Dos protocolos de ordenación** (fase 7): solo se rechazaban si alguno lo declaraba. Ahora se rechazan por su fase, también los futuros.
+- **Versión de Node** (fase 11): Docker usaba Node 24 y la máquina, Node 26. En la 24, una petición válida podía acabar en 500.
+- **Ritmo de trabajo** (fases 9 y 12): unifiqué las ejecuciones de ESLint, que hacían lentos los tests, y paré a la IA cuando encadenó tres bloques sin esperar mi revisión.
+
 ## 1. Herramientas y método
 
 - **Claude Code**: asistente de IA para analizar, proponer e implementar.
@@ -119,6 +128,8 @@ No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, p
 No hagas commit.
 ```
 
+Tras cada bloque, la IA paraba y yo revisaba el código que había generado, junto con la salida de los tests y del lint, antes de dar el visto bueno al siguiente. Durante esa revisión cambié la decisión sobre los tests de endpoints (fase 5).
+
 ### Fase 5 — Recalibración: tests de endpoints sin base de datos
 
 Prompt (literal):
@@ -222,6 +233,8 @@ No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, p
 No hagas commit.
 ```
 
+También aquí revisaba el código generado tras cada bloque antes de dar paso al siguiente. En la parada del bloque 5 decidí unificar las ejecuciones de ESLint (fase 9).
+
 ### Fase 9 — Recalibración: una sola ejecución de ESLint en los tests
 
 Prompt (literal):
@@ -319,6 +332,8 @@ para aqui y enseñame lo que llevamos, avanzamos bloque a bloque
 visto bueno, añade la línea del volumen y empieza el bloque 6
 ```
 
+La IA encadenó los tres primeros bloques sin parar. La interrumpí para revisar lo que llevaba y, desde ahí, revisé el código generado tras cada bloque antes de dar paso al siguiente.
+
 ### Fase 13 — Propuesta de add-audit-scripts
 
 Prompt (literal):
@@ -383,13 +398,20 @@ No añadas nada que no esté en la propuesta. Si algo del diseño no funciona, p
 No hagas commit.
 ```
 
+Tras cada bloque revisaba el código generado, los scripts, sus tests y el README, antes de dar el visto bueno al siguiente.
+
 ## 4. Hallazgos y decisiones del ingeniero
 
 Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como directrices en `openspec/config.yaml`.
 
-### Hallazgos
+### Hallazgos míos
 
 - **El orden de los protocolos importa.** El enunciado permite combinarlos, pero no dice en qué orden se aplican. Con `["prioritize-mech", "avoid-crossfire"]`, un único mech con aliados y un soldado sin ellos, aplicarlos en el orden del array deja al droide sin objetivo. Por eso cada protocolo declara una fase: filtro, preferencia u ordenación. Un modelo de referencia pasa los 13 casos oficiales con los dos órdenes, así que `tests.sh` no detecta este error y hace falta un test propio.
+- **Dos protocolos de ordenación podían aceptarse juntos.** Si uno nuevo no declaraba la incompatibilidad, el selector ignoraría uno de los dos en silencio (fase 7).
+- **Node 24 y Node 26 no se comportan igual.** Docker usaba la 24 y la máquina, la 26. En la 24, `JSON.stringify` falla con un JSON muy anidado y una petición válida respondería 500 (fase 11).
+
+### Hallazgos propuestos por la IA y validados por mí
+
 - **`assist-allies` y `prioritize-mech` son preferencias, no filtros.** Priorizar implica que, si ningún punto cumple, se ataca otro válido.
 - **La respuesta se compara como texto exacto.** `tests.sh` usa `==`, así que un espacio, un campo extra o un envoltorio rompen la prueba.
 - **Los decimales rompen el límite de 100 y los empates.** (7.584, 99.712) está exactamente a 100, pero en coma flotante el cuadrado de su distancia da 10000.000000000002 y se descartaría. Entre los puntos con un decimal dentro del alcance se rompe más de la mitad de los empates reales. Redondear el cuadrado a 6 decimales corrige los dos problemas; `tests.sh` no los detecta.
