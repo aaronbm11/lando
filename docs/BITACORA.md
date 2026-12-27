@@ -279,6 +279,17 @@ Preguntas de la IA y mis respuestas (opción elegida, literal):
 | ¿Qué límite de espera se pone a Mongo? | "5 segundos (Recommended)" |
 | ¿Qué forma exacta tiene `request`? | "Lo que usa el cálculo (Recommended)" |
 
+Resultado: propuesta aprobada con la recalibración de la fase 11. Supuestos aceptados:
+
+1. `limit` solo admite dígitos; los demás parámetros de la URL se ignoran.
+2. Con la misma fecha, los registros se ordenan por `id` descendente.
+3. El id se acepta en mayúsculas o minúsculas.
+4. `npm run dev` y `npm start` leen `.env` si existe; el entorno tiene prioridad.
+5. Compose publica Mongo solo en `127.0.0.1:27017`.
+6. Una `MONGODB_URI` vacía o mal formada impide arrancar, sin mostrar su valor.
+7. Con SIGTERM se terminan las peticiones en curso, se cierra Mongo y se sale con código 0.
+8. Un número que JSON no puede volver a escribir, como `1e400` en un campo desconocido, se guarda como `null`.
+
 ### Fase 11 — Recalibración: Node 26 como mínimo
 
 Prompt (literal):
@@ -372,6 +383,8 @@ Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como 
 | Mensajes de error | Nombran el campo, sin repetir el valor recibido | Ayudan a corregir sin devolver datos de la entrada |
 | Texto vacío en `protocols` | 400 `VALIDATION_ERROR` | Es una petición mal formada, no un protocolo desconocido |
 | Dos ordenaciones distintas | 400 `VALIDATION_ERROR`, aunque no se declaren incompatibles | Solo una podría aplicarse y la otra se ignoraría en silencio |
+| Formato de `originalRequest` en Mongo | Texto JSON, que la API devuelve como JSON | Mongo rechaza algunos JSON válidos y esas peticiones fallarían al guardarse |
+| Versión de Node | 26 o superior | En Node 24, un JSON muy anidado no se puede volver a escribir y una petición válida daría 500 |
 
 
 ## 6. Registro completo de prompts
@@ -383,3 +396,4 @@ En los prompts citados se omiten las instrucciones sobre la propia bitácora; el
 - [Sesión 01 — entrevista](prompts/01-entrevista.md)
 - [Sesión 02 — setup-project](prompts/02-setup-project.md)
 - [Sesión 03 — add-target-selection](prompts/03-add-target-selection.md)
+- [Sesión 04 — add-audit-log](prompts/04-add-audit-log.md)
