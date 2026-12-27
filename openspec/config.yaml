@@ -57,7 +57,8 @@ context: |
   - Un punto con enemies.number igual a 0 es una entrada válida, pero se
     descarta siempre como objetivo.
   - Empate de distancia: gana el punto con más enemigos; si persiste, el
-    orden de entrada. Se comparan distancias al cuadrado.
+    orden de entrada. Se comparan distancias al cuadrado, redondeadas a 6
+    decimales, tanto en los empates como en el límite de 100.
   - Sin protocolo de ordenación gana el primer punto válido de la entrada.
   - allies ausente equivale a 0.
   - Se auditan los cálculos con y sin objetivo (result null y el error).
@@ -66,11 +67,18 @@ context: |
     devuelve el objetivo: ningún cálculo se entrega sin quedar registrado.
   - Un id de auditoría que no es un UUID válido se trata como inexistente:
     404, tanto en GET como en DELETE.
-  - protocols ausente o vacío: 400 VALIDATION_ERROR. Los duplicados se
-    ignoran.
+  - protocols ausente o vacío: 400 VALIDATION_ERROR, también "" y [""].
+    Los duplicados se ignoran.
   - Parejas incompatibles, 400 VALIDATION_ERROR: closest-enemies con
     furthest-enemies, avoid-mech con prioritize-mech y avoid-crossfire con
     assist-allies.
+  - Dos protocolos de ordenación juntos son siempre incompatibles por su
+    fase, aunque ninguno lo declare.
+  - Con varios fallos se responde el primero, en este orden: forma de la
+    petición, protocolo desconocido, protocolos incompatibles y falta de
+    objetivo.
+  - Los mensajes de los 400 nombran el campo, pero nunca repiten el valor
+    recibido.
   - scan vacío es válido: 404 NO_TARGET_AVAILABLE y se audita. Si falta o
     no es un array, 400 VALIDATION_ERROR.
   - x e y: números finitos, también negativos o decimales. enemies.number y
