@@ -189,6 +189,14 @@ Preguntas de la IA y mis respuestas (opción elegida, literal):
 | ¿Qué detalle lleva `error.message` en los errores 400? | "Campo, sin valor recibido (Recommended)" |
 | ¿Qué código recibe un texto vacío como protocolo? | "VALIDATION_ERROR (Recommended)" |
 
+Resultado: propuesta aprobada con la recalibración de la fase 7. Supuestos aceptados:
+
+1. Los nombres de protocolo se comparan de forma exacta: `Avoid-Mech` es desconocido.
+2. Si hay varios fallos de forma, el mensaje describe solo el primero.
+3. Una cantidad mayor que 9007199254740991 da 400 `VALIDATION_ERROR`.
+4. El `Content-Type` se comprueba solo en `POST /radar`.
+5. Sin `Content-Type` se considera incorrecto; `application/json` admite parámetros como `charset=utf-8`.
+
 ### Fase 7 — Recalibración: un solo protocolo de ordenación
 
 Prompt (literal):
@@ -238,7 +246,7 @@ Ejecuta ESLint solo una vez para todos los casos y sigue con el 6
 
 ## 4. Hallazgos y decisiones del ingeniero
 
-Estos puntos salen del análisis previo y quedan fijados como directrices en `openspec/config.yaml`.
+Estos puntos salen del análisis previo y del desarrollo, y quedan fijados como directrices en `openspec/config.yaml`.
 
 ### Hallazgos
 
@@ -286,6 +294,11 @@ Estos puntos salen del análisis previo y quedan fijados como directrices en `op
 | Petición auditada | Se guardan la normalizada y la original | Una explica el cálculo y la otra conserva lo recibido |
 | Forma de `GET /audit` | Array de resúmenes, `limit` de 1 a 100 | El enunciado distingue entre listar y obtener el detalle |
 | Errores fuera del contrato inicial | 413 `PAYLOAD_TOO_LARGE` y 404 `ROUTE_NOT_FOUND`, siempre en JSON | La API devuelve JSON también cuando falla |
+| Decimales en las distancias | El cuadrado se redondea a 6 decimales | Sin redondeo, un punto exactamente a 100 puede descartarse y los empates se rompen |
+| Varios fallos a la vez | Primero la forma, después protocolo desconocido, pareja incompatible y falta de objetivo | La respuesta es siempre la misma para la misma petición |
+| Mensajes de error | Nombran el campo, sin repetir el valor recibido | Ayudan a corregir sin devolver datos de la entrada |
+| Texto vacío en `protocols` | 400 `VALIDATION_ERROR` | Es una petición mal formada, no un protocolo desconocido |
+| Dos ordenaciones distintas | 400 `VALIDATION_ERROR`, aunque no se declaren incompatibles | Solo una podría aplicarse y la otra se ignoraría en silencio |
 
 
 ## 6. Registro completo de prompts
