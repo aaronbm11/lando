@@ -309,3 +309,4 @@ En los prompts citados se omiten las instrucciones sobre la propia bitácora; el
 
 - [Sesión 01 — entrevista](prompts/01-entrevista.md)
 - [Sesión 02 — setup-project](prompts/02-setup-project.md)
+- [Sesión 03 — add-target-selection](prompts/03-add-target-selection.md)
